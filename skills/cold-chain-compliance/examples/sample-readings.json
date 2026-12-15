@@ -1,0 +1,10 @@
+[
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:00:00Z", "temperature_c": 5.0, "humidity_pct": 55.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:05:00Z", "temperature_c": 8.6, "humidity_pct": 56.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:10:00Z", "temperature_c": 6.1, "humidity_pct": 55.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:15:00Z", "temperature_c": 9.0, "humidity_pct": 57.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:20:00Z", "temperature_c": 9.4, "humidity_pct": 57.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:35:00Z", "temperature_c": 9.1, "humidity_pct": 56.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T08:40:00Z", "temperature_c": 7.2, "humidity_pct": 55.0},
+  {"sensor_id": "fridge-01", "timestamp": "2026-01-10T09:10:00Z", "temperature_c": 5.0, "humidity_pct": 54.0}
+]
