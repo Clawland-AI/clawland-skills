@@ -1,0 +1,130 @@
+# skills/cold-chain-compliance/skill.yaml
+name: cold-chain-compliance
+version: 1.0.0
+description: >-
+  GSP/HACCP-oriented cold chain monitoring: temperature and humidity excursions,
+  sensor health, Mean Kinetic Temperature, chain-of-custody checks, a tamper-evident
+  audit log and CSV / PDF-ready compliance reports.
+agent: picclaw  # also runs on nanoclaw / moltclaw (reference script is stdlib Python 3)
+
+triggers:
+  - cron: "* * * * *"                 # 1-minute logging interval
+  - event: "sensor.temperature"
+  - event: "sensor.humidity"
+  - event: "custody.event"            # dispatch / handoff / receipt
+  - cron: "0 6 * * *"                 # daily compliance report
+
+tools:
+  - read_sensor
+  - send_alert
+  - log_data
+  - exec                              # runs scripts/cold_chain.py
+
+# Default limits. Site QA must confirm them against the product label,
+# the stability data and the applicable regulation before go-live.
+thresholds:
+  active_profile: pharma_refrigerated
+
+profiles:
+  pharma_refrigerated:                # GSP storage / transport, "store at 2-8 C"
+    min_temp_c: 2.0
+    max_temp_c: 8.0
+    temp_grace_minutes: 15
+    temp_critical_minutes: 60
+    temp_critical_delta_c: 3.0
+    mkt_max_c: 8.0
+    min_humidity_pct: null
+    max_humidity_pct: 75.0
+    humidity_grace_minutes: 30
+    humidity_critical_minutes: 240
+    humidity_critical_delta_pct: 15.0
+  pharma_frozen:
+    min_temp_c: -25.0
+    max_temp_c: -15.0
+    temp_grace_minutes: 10
+    temp_critical_minutes: 30
+    temp_critical_delta_c: 5.0
+    mkt_max_c: -15.0
+    min_humidity_pct: null
+    max_humidity_pct: null
+  chilled_food_haccp:                 # HACCP critical limit for chilled foods
+    min_temp_c: -1.0
+    max_temp_c: 5.0
+    temp_grace_minutes: 20
+    temp_critical_minutes: 120
+    temp_critical_delta_c: 3.0
+    mkt_max_c: null
+    min_humidity_pct: 80.0
+    max_humidity_pct: 95.0
+    humidity_grace_minutes: 60
+    humidity_critical_minutes: 480
+    humidity_critical_delta_pct: 10.0
+
+sensor_health:
+  max_reading_gap_minutes: 15         # longer gaps are reported as sensor_gap (major)
+  battery_low_pct: 20
+  calibration_interval_days: 365
+  require_calibration_certificate: true
+
+custody:
+  event_types: [dispatch, handoff, receipt]
+  required_fields: [event_id, timestamp, type, from_party, to_party, signed_by]
+  rules:
+    - "Chain starts with dispatch and ends with receipt"
+    - "from_party of each handoff/receipt equals the previous to_party"
+    - "handoff and receipt must be signed"
+  receiving_checks:
+    - "Download logger data and evaluate before accepting goods"
+    - "Probe product temperature and record it as a custody payload"
+    - "Quarantine the shipment if any major/critical finding is open"
+
+audit_log:
+  hash_algorithm: sha256
+  genesis_hash: "0000000000000000000000000000000000000000000000000000000000000000"
+  canonicalization: "JSON, sorted keys, no whitespace, UTF-8"
+  fields: [seq, timestamp, event_type, actor, payload, prev_hash, hash]
+  append_only: true
+  trusted_head: "Publish the latest hash off-device (e.g. in the daily report) to detect truncation"
+  retention_years: 5
+
+reports:
+  formats: [csv, pdf_ready_markdown]
+  csv_columns:
+    - sensor_id
+    - kind
+    - classification
+    - severity
+    - escalation_level
+    - start
+    - end
+    - duration_minutes
+    - resolved
+    - limit_low
+    - limit_high
+    - peak_value
+    - max_deviation
+  template: templates/compliance-report.md
+  timestamps: "ISO-8601 with UTC offset"
+
+escalation:
+  - level: 1
+    severities: [warning]
+    notify: [shift_operator]
+    within_minutes: 15
+    action: "Check door/defrost/loading, log corrective action"
+  - level: 2
+    severities: [major]
+    notify: [shift_operator, qa_manager]
+    within_minutes: 30
+    action: "Quarantine affected stock, start deviation record, check backup cooling"
+  - level: 3
+    severities: [critical]
+    notify: [shift_operator, qa_manager, responsible_person]
+    within_minutes: 60
+    action: "Move product to backup storage, product disposition by QA/RP, notify customer"
+
+actions:
+  on_warning: "Send alert to operator (level 1)"
+  on_major: "Escalate to QA, quarantine affected stock (level 2)"
+  on_critical: "Escalate to Responsible Person, move stock, open deviation (level 3)"
+  on_report: "Run scripts/cold_chain.py, write CSV + report, append report hash to audit log"
